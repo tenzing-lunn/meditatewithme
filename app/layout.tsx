@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from 'next';
-import { preload } from 'react-dom';
 import { Newsreader } from 'next/font/google';
 import './globals.css';
 
@@ -94,31 +93,6 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  /*
-   * The earth, asked for with the document.
-   *
-   * 273KB of it, and nothing used to ask until the `WorldMap` chunk had
-   * loaded — which is after hydration, which is after the whole bundle. So
-   * the ground under the doors filled in around half a second after the
-   * doors themselves. Asked for here it comes down beside the JavaScript.
-   *
-   * `preload` rather than a `<link>` in the markup: React hoists head
-   * elements *and* renders them where they are written, so the tags came out
-   * twice. This emits one apiece and is the supported way to say it.
-   *
-   * The relief is the heavy half — only the terrain inside the coasts — so it
-   * yields to everything else. The coastlines are what make it read as the
-   * earth at all, and do not.
-   *
-   * `/public` is served with `max-age=0`, so `WorldMap`'s own fetch for the
-   * coastlines still makes a conditional request when it runs — but it is 300
-   * bytes and a 304, and the 54KB is already in the cache waiting for it.
-   * Measured both with and without a matching `crossOrigin`/`credentials`
-   * pair, which changes nothing here and was not worth the two call sites.
-   */
-  preload('/earth/land.json', { as: 'fetch' });
-  preload('/earth/relief.jpg', { as: 'image', fetchPriority: 'low' });
-
   return (
     <html lang="en" className={newsreader.variable}>
       {/* `data-room` is written here by the script above, before the first

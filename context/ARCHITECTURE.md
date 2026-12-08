@@ -728,11 +728,11 @@ meditatewithme/
 │   └── Demo.tsx, worldDemo.ts   # dev-only: /?demo=sitting, /?demo=finished[&settled]
 ├── scripts/
 │   ├── contrast.mjs             # every palette pair against its threshold
-│   └── build-land.mjs, build-sounds.mjs, places.mjs, live-key.mjs, timelog.mjs
+│   └── build-sounds.mjs, places.mjs, live-key.mjs, timelog.mjs
 ├── lib/                         # pure; tested file-for-file in tests/
 │   ├── session.ts, clock.ts, timer.ts, journey.ts
 │   ├── label.ts, company.ts, places.ts, format.ts
-│   ├── geo.ts, projection.ts, pond.ts, fish.ts, pebble.ts, noise.ts, beds.ts, bells.ts
+│   ├── geo.ts, pond.ts, fish.ts, pebble.ts, noise.ts, beds.ts, bells.ts
 │   ├── practice.ts, preferences.ts, authErrors.ts, authRedirect.ts, emailCode.ts
 │   ├── live.ts, limit.ts, room.ts, types.ts
 │   └── supabase.ts
@@ -741,7 +741,6 @@ meditatewithme/
 │                                #   reads ../lib and ../public/sounds through Metro
 │                                #   — plans/iphone-app.md
 ├── infra/mediamtx/              # the live video server, by hand
-├── public/earth/                # land.json + relief.jpg — 273KB
 ├── supabase/migrations/
 ├── .github/workflows/ci.yml     # typecheck, lint, tests, build on every push;
 │                                #   the app's own typecheck beside them
@@ -750,7 +749,7 @@ meditatewithme/
 └── docs/                        # finished writing
 ```
 
-`lib/` holds no React and no I/O beyond explicit fetches — it should be testable with plain functions. `session.ts` and `clock.ts` in particular are pure enough to unit test properly, and they are the two places a bug would be least visible in manual testing. `projection.ts` is there for the same reason and a sharper one: a projection with a flipped sign draws a perfectly convincing map with every light in the wrong place.
+`lib/` holds no React and no I/O beyond explicit fetches — it should be testable with plain functions. `session.ts` and `clock.ts` in particular are pure enough to unit test properly, and they are the two places a bug would be least visible in manual testing.
 
 **That boundary is now enforced rather than described.** `tests/portability.test.ts` reads every file in `lib/`, strips comments and string literals, and fails on any browser-only global — `window`, `document`, `localStorage`, `AudioContext` and the rest. It was a sentence in a comment in `usePresence.ts` until 6 September 2026, which is the same condition `scripts/contrast.mjs` was written to fix: a claim nobody can re-measure stops being true without anybody noticing, because importing `localStorage` into `lib/` breaks nothing on the web.
 
@@ -1071,9 +1070,11 @@ Four things were pure latency and are gone:
   flash it was meant to prevent.
 * **The earth was asked for last.** `land.json` and `relief.jpg` are 273KB and
   nothing requested them until the `WorldMap` chunk had loaded, which is after
-  hydration. `ReactDOM.preload` in the layout now asks with the document; the
-  relief carries `fetchPriority: 'low'` because the coastlines are what make
-  it read as the earth and the terrain is detail.
+  hydration. `ReactDOM.preload` in the layout asked with the document; the
+  relief carried `fetchPriority: 'low'` because the coastlines are what make
+  it read as the earth and the terrain is detail. (`WorldMap` was deleted on
+  30 September, under the pond; the preloads, the two files and the
+  projection stayed behind, unread, until 7 December 2026.)
 * **The first screen animated itself in.** `rail-enter` waits out the leaving
   screen's fade — 120ms, then 300ms of rising. On arrival nothing is leaving.
   `Rail` now applies it only once a question has been answered.
@@ -1652,6 +1653,11 @@ always". A seventh style needs a reason that is not "this one felt
 different".
 
 ### The map
+
+*History.* The pond took the map's place, and `WorldMap` was deleted on
+30 September 2026 (`194cbe6`); its projection, `land.json` and `relief.jpg` were deleted on
+7 December 2026, when nothing read them. What follows is why it was built
+the way it was.
 
 `WorldMap` is drawn in three places, all under `/` as state: the sitting's own
 view under with-others, with the viewer's cell marked by a flame ring at 85%
