@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { fakeDb } from './_db.ts';
+import { createHmac } from 'node:crypto';
+import { fakeDb, tryEmailCode } from './_db.ts';
 import { bearer, fromIp, request } from './_request.ts';
 import { DELETE } from '../../app/api/account/route.ts';
 import * as emails from '../../app/api/account/emails/route.ts';
@@ -56,14 +57,16 @@ describe('/api/account/emails — connected addresses', () => {
   });
 
   test('a proved code for another account does not connect to this one', async () => {
+    const codeHash = createHmac('sha256', process.env.SUPABASE_SERVICE_ROLE_KEY ?? '').update('a@example.com:123456').digest('hex');
     fakeDb({
       user: ME,
-      tables: {
-        email_codes: { data: { purpose: 'connect', user_id: 'someone-else', code_hash: 'x', attempts: 0, expires_at: new Date(Date.now() + 60_000).toISOString() } },
+      rpcs: {
+        try_email_code: tryEmailCode({ purpose: 'connect', user_id: 'someone-else', code_hash: codeHash, attempts: 0, expires_at: new Date(Date.now() + 60_000).toISOString() }),
       },
     });
     const res = await emails.PUT(request('/api/account/emails', { method: 'PUT', body: { email: 'a@example.com', code: '123456' }, headers: bearer('t') }));
     assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { ok: false, reason: 'dead' });
   });
 
   test('the last address cannot be removed', async () => {

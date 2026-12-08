@@ -23,7 +23,7 @@ import { report } from '../_report';
  * It does tell a caller whether an address is a connected one. Supabase
  * already says as much about main addresses when one is changed; the codes
  * are what keep the account, and they are rate-limited and die after five
- * tries.
+ * tries, counted in one statement so parallel guesses cannot share a count.
  */
 
 export const dynamic = 'force-dynamic';
@@ -38,6 +38,13 @@ const answer = (body: object, status = 200) => NextResponse.json(body, { status,
  * `lib/limit.ts` for the limits of an in-memory count.
  */
 const asks = rateLimiter(5, 60_000);
+
+/**
+ * Tries at a code, per caller. The five-try limit on each code is the real
+ * guard (`try_email_code`); this keeps one caller from walking through many
+ * outstanding codes, or hammering the database, in a minute.
+ */
+const tries = rateLimiter(10, 60_000);
 
 export async function POST(request: Request) {
   if (!asks.allow(clientIp(request), Date.now())) return answer({ kind: 'connected', ok: false, reason: 'wait' }, 429);
@@ -59,6 +66,7 @@ export async function POST(request: Request) {
 }
 
 export async function PUT(request: Request) {
+  if (!tries.allow(clientIp(request), Date.now())) return answer({ ok: false, reason: 'wait' }, 429);
   const body = await request.json().catch(() => null);
   const email = normalizeEmail(body?.email);
   if (!email || !isCode(body?.code)) return answer({ ok: false, reason: 'wrong' }, 400);

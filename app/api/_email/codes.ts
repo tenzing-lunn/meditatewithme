@@ -1,6 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
-import { CODE_TTL_MS, canResend, codeUsable } from '@/lib/emailCode';
+import { CODE_TTL_MS, canResend } from '@/lib/emailCode';
 
 /**
  * The site's own six-digit codes, for the addresses Supabase does not know
@@ -95,8 +95,10 @@ export async function sendMail(to: string, subject: string, text: string, html: 
 }
 
 /**
- * Try a code. On a match the row is spent and the user it was issued for is
- * returned; a miss counts against the five tries.
+ * Try a code. The try is taken and counted first, in one statement
+ * (`try_email_code`), so parallel guesses cannot share a count; once five
+ * are spent or the code has expired, nothing comes back and it is dead. On a
+ * match the row is spent and the user it was issued for is returned.
  */
 export async function checkCode(
   db: SupabaseClient,
@@ -104,21 +106,14 @@ export async function checkCode(
   purpose: Purpose,
   code: string,
 ): Promise<{ userId: string } | 'wrong' | 'dead'> {
-  const { data: row, error } = await db
-    .from('email_codes')
-    .select('purpose, user_id, code_hash, attempts, expires_at')
-    .eq('email', email)
-    .maybeSingle();
+  const { data, error } = await db.rpc('try_email_code', { addr: email, want: purpose });
   if (error) throw error;
-  if (!row || row.purpose !== purpose) return 'dead';
-  if (!codeUsable({ attempts: row.attempts, expiresAt: Date.parse(row.expires_at) }, Date.now())) return 'dead';
+  const row = (data as { user_id: string; code_hash: string }[] | null)?.[0];
+  if (!row) return 'dead';
 
   const given = Buffer.from(hash(email, code));
   const kept = Buffer.from(row.code_hash);
-  if (given.length !== kept.length || !timingSafeEqual(given, kept)) {
-    await db.from('email_codes').update({ attempts: row.attempts + 1 }).eq('email', email);
-    return 'wrong';
-  }
+  if (given.length !== kept.length || !timingSafeEqual(given, kept)) return 'wrong';
   await db.from('email_codes').delete().eq('email', email);
   return { userId: row.user_id };
 }

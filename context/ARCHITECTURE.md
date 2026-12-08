@@ -1016,7 +1016,8 @@ wrong code — is asserted rather than tried by hand.
 
 **Rate limits.** `/api/heartbeat` refuses an address past 120 beats a minute
 or 50 distinct anon ids an hour; `/api/signin` and `/api/account/emails`
-refuse past five code requests a minute. `lib/limit.ts` is pure and tested;
+refuse past five code requests a minute, and `/api/signin` past ten code
+tries a minute. `lib/limit.ts` is pure and tested;
 the counts live in memory per function instance, which makes them a speed
 bump rather than a wall — the wall is Vercel's Firewall rate-limit rules,
 set in the dashboard, also listed in the plan.
@@ -1556,7 +1557,10 @@ newest connected one main (`admin.updateUserById`, confirmed, since its code
 already proved it). `email_owner()` checks both `auth.users` and
 `account_emails`, so no address can belong to two accounts. Codes are
 HMAC-hashed with the service-role key, last ten minutes, allow five tries
-and one send a minute. **Gmail signs in through Google only** (`isGoogleMail`, Tenzing's
+and one send a minute. A try is counted before the code is compared, in one
+statement (`try_email_code()`, service role only), so parallel guesses
+cannot share a count; it returns nothing once the five are spent or the
+code has expired. **Gmail signs in through Google only** (`isGoogleMail`, Tenzing's
 call): the code path refuses a Gmail address, in `useAuth.signIn` and in
 the connect route, because Google sign-in matches by Google's identity, not
 our table, and would make a second account for a connected Gmail address.

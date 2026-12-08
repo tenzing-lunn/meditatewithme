@@ -94,6 +94,10 @@ Tried from the agent on 3 October 2026, with these results:
   `visibilitychange` (1.3), the hour claim out of the cached GET (1.4),
   `email_codes` keyed on `(email, purpose)` (1.5, a migration), an
   `app/error.tsx` (1.7). Each an hour; none urgent.
+- **Apply `20261208120000_try_email_code.sql` before `phase1-hardening`
+  reaches `main`.** `checkCode` now calls `try_email_code()`; without the
+  function every code check (connected-address sign-in, connecting an
+  address) answers 500.
 - **`supabase migration repair`** — Tenzing's call, as `CLAUDE.md` says.
 - **Security headers** (2.7) and an **admin audit table** (2.4).
 

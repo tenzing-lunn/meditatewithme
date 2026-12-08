@@ -2,11 +2,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  CODE_TTL_MS,
-  MAX_ATTEMPTS,
   RESEND_GAP_MS,
   canResend,
-  codeUsable,
   isCode,
   isGoogleMail,
   normalizeEmail,
@@ -55,17 +52,5 @@ describe('canResend', () => {
   test('a second waits out the gap', () => {
     assert.equal(canResend(1000, 1000 + RESEND_GAP_MS - 1), false);
     assert.equal(canResend(1000, 1000 + RESEND_GAP_MS), true);
-  });
-});
-
-describe('codeUsable', () => {
-  const expiresAt = 5000 + CODE_TTL_MS;
-  test('good until it expires', () => {
-    assert.equal(codeUsable({ attempts: 0, expiresAt }, expiresAt - 1), true);
-    assert.equal(codeUsable({ attempts: 0, expiresAt }, expiresAt), false);
-  });
-  test('dead after the last wrong try', () => {
-    assert.equal(codeUsable({ attempts: MAX_ATTEMPTS - 1, expiresAt }, 0), true);
-    assert.equal(codeUsable({ attempts: MAX_ATTEMPTS, expiresAt }, 0), false);
   });
 });

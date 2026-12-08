@@ -22,8 +22,13 @@ export type Fixture = {
   tables?: Record<string, TableReply>;
   /** The user behind any bearer token, or null for "token not valid". */
   user?: FakeUser | null;
-  /** `db.rpc(...)` reply. */
+  /** `db.rpc(...)` reply, for any function not named in `rpcs`. */
   rpc?: Reply;
+  /**
+   * Reply per function name, given the call's arguments. A function here can
+   * keep state between calls, for a test that needs the database to count.
+   */
+  rpcs?: Record<string, (args: unknown) => Reply>;
   /** `auth.admin.getUserById` reply, keyed by id. */
   users?: Record<string, FakeUser>;
 };
@@ -67,7 +72,11 @@ export function fakeDb(fixture: Fixture = {}): Fake {
   const ok = (data: unknown) => ({ data, error: null });
   const client = {
     from: (table: string) => chain(table),
-    rpc: async () => fixture.rpc ?? ok(null),
+    rpc: async (name: string, args?: unknown) => {
+      calls.push(`rpc.${name}(${JSON.stringify(args ?? null)})`);
+      const own = fixture.rpcs?.[name];
+      return own ? { data: null, error: null, ...own(args) } : (fixture.rpc ?? ok(null));
+    },
     auth: {
       getUser: async (token: string) => {
         calls.push(`auth.getUser(${token})`);
@@ -101,4 +110,22 @@ export async function serviceClient(): Promise<unknown> {
 
 export async function browserClient(): Promise<never> {
   throw new Error('tests/api: browserClient is not used by routes');
+}
+
+export type CodeRow = { purpose: string; user_id: string; code_hash: string; attempts: number; expires_at: string };
+
+/**
+ * `try_email_code` as the migration writes it: one try is counted and the row
+ * returned while it is the purpose asked for, under five tries and unexpired;
+ * otherwise nothing. Each call runs to completion before the next, as the row
+ * lock makes them in Postgres, so parallel requests see a true count.
+ * `row` is the live state: read `row.attempts` after.
+ */
+export function tryEmailCode(row: CodeRow | null) {
+  return (args: unknown): Reply => {
+    const { want } = args as { addr: string; want: string };
+    if (!row || row.purpose !== want || row.attempts >= 5 || Date.parse(row.expires_at) <= Date.now()) return { data: [] };
+    row.attempts += 1;
+    return { data: [{ ...row }] };
+  };
 }

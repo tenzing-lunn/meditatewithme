@@ -8,7 +8,11 @@
 /** A code is good for ten minutes. */
 export const CODE_TTL_MS = 10 * 60_000;
 
-/** Five wrong tries and the code is dead; ask for another. */
+/**
+ * Five tries and the code is dead; ask for another. Counted in the database,
+ * by `try_email_code` (supabase/migrations/20261208120000_try_email_code.sql),
+ * which holds the same 5.
+ */
 export const MAX_ATTEMPTS = 5;
 
 /** No second code to the same address inside a minute. */
@@ -40,9 +44,4 @@ export function isCode(input: unknown): input is string {
 /** Whether another code may be sent, given when the last one went. */
 export function canResend(sentAt: number | null, now: number): boolean {
   return sentAt === null || now - sentAt >= RESEND_GAP_MS;
-}
-
-/** Whether a stored code can still be tried at all. */
-export function codeUsable(row: { attempts: number; expiresAt: number }, now: number): boolean {
-  return row.attempts < MAX_ATTEMPTS && now < row.expiresAt;
 }
