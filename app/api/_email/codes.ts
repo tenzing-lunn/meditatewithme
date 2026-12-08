@@ -77,6 +77,16 @@ export async function issueCode(
   return 'sent';
 }
 
+/** Text made safe to put inside an HTML email: a name, anything a person typed. */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * One email through Resend, from the sign-in sender. Throws if it was not
  * accepted, or if there is no key — callers that can live without the

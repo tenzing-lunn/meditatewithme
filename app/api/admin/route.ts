@@ -5,7 +5,7 @@ import { serviceClient } from '@/lib/supabase';
 import { cleanText } from '@/lib/label';
 import { normalizeEmail } from '@/lib/emailCode';
 import { HOUR_MS, LIVE_STALE_MS, hlsUrl, hourOf, makeSlug, mayShow } from '@/lib/live';
-import { callerOf, ownerOf, sendMail } from '../_email/codes';
+import { callerOf, escapeHtml, ownerOf, sendMail } from '../_email/codes';
 import { accountKey, hashKey } from '../live/secret';
 import { report } from '../_report';
 
@@ -65,7 +65,7 @@ async function welcome(to: string | null, name: string): Promise<boolean> {
       to,
       'You can guide on Meditate With Me',
       `Hello ${name},\n\nYou can now guide on Meditate With Me. Sign in at ${SITE}, open Account, and your server and stream key are under Streaming.\n\nPoint your streaming app at them and you are on the water for everyone sitting with a guide.`,
-      `<p>Hello ${name},</p><p>You can now guide on Meditate With Me. Sign in at <a href="${SITE}">${SITE.replace('https://', '')}</a>, open <b>Account</b>, and your server and stream key are under <b>Streaming</b>.</p><p>Point your streaming app at them and you are on the water for everyone sitting with a guide.</p>`,
+      `<p>Hello ${escapeHtml(name)},</p><p>You can now guide on Meditate With Me. Sign in at <a href="${SITE}">${SITE.replace('https://', '')}</a>, open <b>Account</b>, and your server and stream key are under <b>Streaming</b>.</p><p>Point your streaming app at them and you are on the water for everyone sitting with a guide.</p>`,
     );
     return true;
   } catch (err) {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fakeDb } from './_db.ts';
 import { bearer, request } from './_request.ts';
 import { GET, POST } from '../../app/api/admin/route.ts';
+import { escapeHtml } from '../../app/api/_email/codes.ts';
 
 const ADMIN = { id: 'admin-1', email: 'jonny@example.com' };
 
@@ -81,5 +82,40 @@ describe('/api/admin POST — actions', () => {
     asAdmin();
     assert.equal((await act({ action: 'invite', email: 'x', name: 'N' })).status, 400);
     assert.equal((await act({ action: 'invite', email: 'new@example.com', name: '' })).status, 400);
+  });
+});
+
+describe('/api/admin — the welcome email', () => {
+  test('a name is escaped in the HTML body and left as written in the text', async () => {
+    const name = '<img src=x onerror=alert(1)> & "Ann"';
+    fakeDb({
+      user: ADMIN,
+      tables: { admins: { data: { user_id: ADMIN.id } }, guide_applications: { data: { user_id: 'u9', name } } },
+      users: { u9: { id: 'u9', email: 'ann@example.com' } },
+    });
+    const sent: { text: string; html: string }[] = [];
+    const realFetch = globalThis.fetch;
+    const realKey = process.env.RESEND_API_KEY;
+    process.env.RESEND_API_KEY = 'test-key';
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    try {
+      const res = await POST(request('/api/admin', { body: { action: 'accept', userId: 'u9' }, headers: bearer('t') }));
+      assert.equal(res.status, 200);
+    } finally {
+      globalThis.fetch = realFetch;
+      process.env.RESEND_API_KEY = realKey;
+    }
+    assert.equal(sent.length, 1);
+    const [{ html, text }] = sent as [{ text: string; html: string }];
+    assert.ok(html.includes('Hello &lt;img src=x onerror=alert(1)&gt; &amp; &quot;Ann&quot;,'), html);
+    assert.ok(!html.includes('<img'), html);
+    assert.ok(text.startsWith(`Hello ${name},`), text);
+  });
+
+  test('escapeHtml covers the five characters that matter', () => {
+    assert.equal(escapeHtml(`<a href="x">'&'</a>`), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
   });
 });
